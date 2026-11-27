@@ -29,6 +29,7 @@ enum class Mode
   Peak,     //頂上でコップを落とす
   Descent,  //山下り
   /* A,B共通 */
+  CompassCalib,//初めにキャリブレーションをする
   BlackLine,//黒い線を踏んだ時,フィールドに復帰する
   Avoid,    //自チーム・相手チームの機体を回避する
   Reset,    //リセットモードに遷移
@@ -140,4 +141,11 @@ public:
 // }
 float readHeading();
 float normalizeHeading(float heading);
+void getColor();
+Color Nearest_Neighbor();
 
+// Return中に自陣のゴール方向へ回転する関数
+void rotateToOwnGoal();
+
+void turnBy180();
+void rotateToOwnGoal();
