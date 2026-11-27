@@ -2,6 +2,7 @@
 #include <ZumoMotors.h>
 #include <Pushbutton.h>
 #include "head.hpp"
+#include "Ultrasonic.hpp"
 #include "TestClass.hpp"
 #include "PacketType.h"
 #include "ResetClass.hpp"
@@ -22,45 +23,75 @@ uint8_t isStacking_G = 0;
 
 A a;
 Reset r;
+FindMount fm;
+Climb c;
+Peak pk;
+Descent ds;
 Pro1 pro1;
+Pro2 pro2;
+Pro3 pro3;
 Pro4 pro4;
 Pro5 pro5;
+Pro6 pro6;
+Pro7 pro7;
+Pro8 pro8;
 
 
 void setup()
 {
+  motors.setSpeeds(0, 0);
   MySerial.begin(9600);
   while (!MySerial){
     delay(1);
   }
-  a = A();
-  r = Reset();
 
-  button.waitForButton(); 
+  pinMode(trig, OUTPUT);
+  pinMode(echo, INPUT);
+  digitalWrite(trig, LOW);
+  pinMode(13, OUTPUT);
+
+  initColorSensor();
+
+  button.waitForButton();
   auto_calib();
-  tone(3,220);
-  delay(500);
+  tone(3, 220);
+  delay(200);
   noTone(3);
 
+  button.waitForButton();
   setupCompass();
-  calibrationCompass();
-
-  pinMode(13,OUTPUT);
+  tone(3, 220);
+  delay(200);
+  noTone(3);
 }
 
 void loop()
 {
   getColor();
-  color_G = (uint8_t)Nearest_Neighbor(); 
-   if (button.isPressed() == true) { //ユーザボタンが押されている間は後転
-      // digitalWrite(13,HIGH);
-      // delay(1000);
-      // digitalWrite(13,LOW); 
-    MM.changeModeForce(Mode::Reset); 
+  color_G = (uint8_t)Nearest_Neighbor();
+  updateAttitude();
+  readUltrasonicCached();
+
+  if (button.getSingleDebouncedPress()) {
+    Mode nowMode = MM.getModeNow();
+    if (nowMode == Mode::Mode0_A) {
+      MM.changeMode(Mode::Forward);
+    } else if (nowMode == Mode::Reset) {
+      MM.changeMode(Mode::Mode0_A);
+    } else {
+      MM.changeModeForce(Mode::Reset);
+    }
   }
 
   checkBlackLine();
   mode_G = MM.play();
   receive();
-  delay(50);
+  debugStatus();
+
+  Mode cur = MM.getModeNow();
+  if (cur == Mode::BlackLine || cur == Mode::Return || cur == Mode::Resume) {
+    delay(10);
+  } else {
+    delay(30);
+  }
 }

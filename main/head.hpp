@@ -1,7 +1,9 @@
 #pragma once
 #include <map>
 
+#ifndef MySerial
 #define MySerial Serial1
+#endif
 
 
 /**
@@ -76,6 +78,12 @@ class ModeManager;
 class A;
 class B;
 class Reset;
+class FindMount;
+class Climb;
+class Peak;
+class Descent;
+class Pro7;
+class Pro8;
 
 Pushbutton button(ZUMO_BUTTON);
 ZumoMotors motors;
@@ -116,4 +124,10 @@ public:
 };
 
 float readHeading();
+float normalizeHeading(float heading);
+void updateAttitude();
+float getHomeHeading();
+Color getOwnGoalColor();
+int readUltrasonicCached(bool* isFresh = nullptr);
+void initColorSensor();
 

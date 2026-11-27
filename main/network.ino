@@ -1,3 +1,6 @@
+#include "head.hpp"
+#include "PacketType.h"
+
 #define MyAdress 37
 
 static void _send(void* data, size_t size) {
@@ -30,9 +33,6 @@ bool receive()
     bool wasReceived = false;
 
     if (MySerial.available() > 0) {
-        // digitalWrite(13,HIGH);
-        // delay(1000);
-        // digitalWrite(13,LOW);
         char firstByte = MySerial.read();
         while (firstByte != 'H') {
             if (MySerial.available() == 0){
@@ -40,9 +40,19 @@ bool receive()
             }
             firstByte = MySerial.read();
         }
+
+        // 9600bpsで続く2バイト(アドレス, 種別)の到着を短時間だけ待つ
+        unsigned long waitStart = millis();
+        while (MySerial.available() < 2) {
+            if (millis() - waitStart >= 5) {
+                return false;
+            }
+        }
+
         uint8_t myAdress = (uint8_t)MyAdress;
-        uint8_t receivedAdress = MySerial.read();
+        uint8_t receivedAdress = (uint8_t)MySerial.read();
         if (receivedAdress != myAdress) {
+            MySerial.read(); // ペアとなるtypeバイトを読み捨てる
             return false;
         }
         wasReceived = true;
@@ -61,6 +71,3 @@ bool receive()
     }
     return wasReceived;
 }
-
-
-

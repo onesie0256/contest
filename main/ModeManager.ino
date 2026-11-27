@@ -22,11 +22,13 @@ Mode ModeManager::play()
   static long startTime = 0;
 
   if (modeMap.empty()){
+    motors.setSpeeds(0, 0);
     return Mode::Error;
   }
 
   auto result = modeMap.find(this->modeNow);
   if (result == modeMap.end()){
+    motors.setSpeeds(0, 0);
     return Mode::Error;
   }
 
@@ -52,14 +54,11 @@ Mode ModeManager::play()
 
 void ModeManager::changeMode(Mode next)
 {
-  MySerial.println((int)next);
   if (!(0 <= (int)next && next < Mode::Num)){
-    //MySerial.println("err1");
     return;
   }
 
   if (this->modeChangeProtect){
-    //MySerial.println("err2");
     return;
   }
 
@@ -90,4 +89,3 @@ void ModeManager::changeModeForce(Mode next)
   this->modeChangeProtect = true;
   this->wasModeChanged = true;
 }
-
