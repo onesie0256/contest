@@ -10,10 +10,10 @@ LSM303 compass;
 
 Side startSide = Side::Unknown;
 
-static const float COMPASS_NS_TOLERANCE_DEG = 20.0;
-static const int COMPASS_SAMPLES = 3;
-static const int COMPASS_SAMPLE_MS = 1000;
-static const int COMPASS_NEED_SAME = 2;
+// static const float COMPASS_NS_TOLERANCE_DEG = 20.0;
+// static const int COMPASS_SAMPLES = 3;
+// static const int COMPASS_SAMPLE_MS = 1000;
+// static const int COMPASS_NEED_SAME = 2;
 
 int norm(float v, float vmin, float vmax)
 {
@@ -154,19 +154,117 @@ void calibrationStartSide()
   }
 }
 
-void checkBlackLine()
-{
-  // mode_GはMM.play()後に更新されるため、遷移直後も正しい現在値で判定する。
-  switch (MM.getModeNow()){
-    case Mode::Forward:
-    case Mode::Avoid:
-    case Mode::FindMount:
-      break;
-    default:
-      return; //Returnは帰陣用の黒線処理を使う。
+// 指定した時間だけ回転する
+void turnBy180(){
+
+  const int TURN_SPEED = 120;
+  const unsigned long TURN_TIME = 1000; // 回転時間(ms)
+
+  motors.setSpeeds(TURN_SPEED, -TURN_SPEED);
+
+  delay(TURN_TIME);
+
+  motors.setSpeeds(0, 0);
+  delay(200);
+}
+
+// 最初に記憶した自分のゴール方向へ回転する
+void rotateToOwnGoal(){
+
+  // ゴール方向を角度に変換
+  float targetHeading;
+
+  if (startSide == Side::North){
+    targetHeading = 0.0;
+  }
+  else if (startSide == Side::South){
+    targetHeading = 180.0;
+  }
+  else{
+    motors.setSpeeds(0, 0);
+    return;
   }
 
-  if (color_G == (uint8_t)Color::Black){
+  const int TURN_SPEED = 120;
+  const float TOLERANCE = 8.0;
+  const unsigned long TIMEOUT = 5000;
+
+  unsigned long turnStart = millis();
+
+  while (millis() - turnStart < TIMEOUT){
+
+    float currentHeading = readHeading();
+
+    if (!isfinite(currentHeading)){
+      motors.setSpeeds(0, 0);
+      delay(20);
+      continue;
+    }
+
+    // 目標角度との差を計算
+    float error = targetHeading - currentHeading;
+
+    if (error > 180.0){
+      error -= 360.0;
+    }
+
+    if (error < -180.0){
+      error += 360.0;
+    }
+
+    // 目標方向に到達
+    if (fabs(error) <= TOLERANCE){
+      break;
+    }
+
+    // 目標方向に向かって回転
+    if (error > 0){
+      motors.setSpeeds(TURN_SPEED, -TURN_SPEED);
+    }
+    else{
+      motors.setSpeeds(-TURN_SPEED, TURN_SPEED);
+    }
+
+    delay(20);
+  }
+
+  motors.setSpeeds(0, 0);
+  delay(200);
+}
+
+void checkBlackLine()
+{
+  Mode currentMode = MM.getModeNow();
+
+  // 競技開始前やリセット中などは黒線検知による自動遷移を禁止する
+  // 黒線回避を有効にするのは競技動作中のモードだけ
+  if (currentMode != Mode::Forward &&
+      currentMode != Mode::Rotate &&
+      currentMode != Mode::Judge &&
+      currentMode != Mode::Obtain &&
+      currentMode != Mode::Return &&
+      currentMode != Mode::Resume){
+    return;
+  }
+
+  // 黒線回避中は新たにモードを変更しない
+  if (currentMode == Mode::BlackLine){
+    return;
+  }
+
+   // Return中は現在の動作を維持する
+  // 黒だけBlackLineへ移行し、赤・青はPro4側でゴール判定する
+  if (currentMode == Mode::Return){
+    if (color_G == (uint8_t)Color::Black){
+      MM.changeMode(Mode::BlackLine);
+    }
+    return;
+  }
+
+  // Return中以外は黒・赤・青を黒線と同じ扱いにする
+  if (color_G == (uint8_t)Color::Black ||
+      color_G == (uint8_t)Color::Red ||
+      color_G == (uint8_t)Color::Blue){
     MM.changeMode(Mode::BlackLine);
   }
 }

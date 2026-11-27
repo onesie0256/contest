@@ -33,12 +33,12 @@ Climb c;
 Peak peak;
 Descent descent;
 Pro1 pro1;
- Pro2 pro2;
- Pro3 pro3;
- Pro4 pro4;
- Pro5 pro5;
- Pro6 pro6;
-
+Pro2 pro2;
+Pro3 pro3;
+Pro4 pro4;
+Pro5 pro5;
+Pro6 pro6;
+Pro7 pro7;
 
 
 void setup()
@@ -47,6 +47,11 @@ void setup()
   while (!MySerial){
     delay(1);
   }
+
+  // 超音波センサの初期化
+  pinMode(trig, OUTPUT);
+  pinMode(echo, INPUT);
+  digitalWrite(trig, LOW);
   a = A();
   r = Reset();
   fm = FindMount();
@@ -73,6 +78,7 @@ void setup()
 void loop()
 {
   getColor();
+  averageHeadingLP();
   color_G = (uint8_t)Nearest_Neighbor(); 
   if (button.getSingleDebouncedPress()) {
     if (MM.getModeNow() == Mode::Mode0_A) {
