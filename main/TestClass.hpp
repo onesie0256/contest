@@ -604,8 +604,39 @@ public:
 
   void execute(long startTime, long nowTime) override{
     unsigned long now = (unsigned long)nowTime;
+    if (!isfinite(targetHeading)){
+      motors.setSpeeds(0, 0);
+      MM.changeMode(Mode::Error); // 方位または自陣が未確定なら停止
+      return;
+    }
 
-    switch (phase){
+  // Return中に黒線を踏んだ場合
+  if (resumeMode == Mode::Return){
+
+    motors.setSpeeds(0, 0);
+
+    MySerial.println("Return BlackLine Recovery");
+
+    // ① 180度回転
+    turnBy180();
+
+    // ② 少し前進
+    motors.setSpeeds(RETURN_DRIVE_SPEED, RETURN_DRIVE_SPEED);
+    delay(300);
+
+    motors.setSpeeds(0, 0);
+    delay(200);
+
+    // ③ 最初に記憶した自陣方向へ向きを修正
+    rotateToOwnGoal();
+
+    // ④ Returnへ復帰
+    MM.changeMode(Mode::Return);
+    return;
+  }
+
+  // Return以外は従来の黒線回避
+switch (phase){
       case Phase::Backward:
         if (now - phaseStart < BLACKLINE_BACK_MS){
           motors.setSpeeds(-BLACKLINE_SPEED, -BLACKLINE_SPEED);
@@ -641,56 +672,9 @@ public:
           MM.changeMode(resumeMode);
         }
         return;
-
-  // Return中に黒線を踏んだ場合
-  if (resumeMode == Mode::Return){
-
-    motors.setSpeeds(0, 0);
-
-    MySerial.println("Return BlackLine Recovery");
-
-    // ① 180度回転
-    turnBy180();
-
-    // ② 少し前進
-    motors.setSpeeds(RETURN_DRIVE_SPEED, RETURN_DRIVE_SPEED);
-    delay(300);
-
-    motors.setSpeeds(0, 0);
-    delay(200);
-
-    // ③ 最初に記憶した自陣方向へ向きを修正
-    rotateToOwnGoal();
-
-    // ④ Returnへ復帰
-    MM.changeMode(Mode::Return);
-    return;
-  }
-
-  // Return以外は従来の黒線回避
-  unsigned long time =
-      (unsigned long)nowTime - (unsigned long)startTime;
-
-  if (time < BLACKLINE_BACK_MS){
-
-    motors.setSpeeds(-BLACKLINE_SPEED, -BLACKLINE_SPEED);
-
-  }else if (time < BLACKLINE_BACK_MS + turnTime){
-
-    motors.setSpeeds(BLACKLINE_SPEED, -BLACKLINE_SPEED);
-
-  }else if (time < BLACKLINE_BACK_MS + turnTime + BLACKLINE_FORWARD_MS){
-
-    motors.setSpeeds(BLACKLINE_SPEED, BLACKLINE_SPEED);
-
-  }else{
-
-    motors.setSpeeds(0, 0);
-    MM.changeMode(resumeMode);
-  }
-}
-
- 
+      }
+    }
+  
 };
 
 /*******************************************
