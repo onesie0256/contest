@@ -9,8 +9,8 @@ unsigned int r_max = 0, g_max = 0, b_max = 0;
 
 #define max_colors 8  //NN: 識別したい色の数
 unsigned int ave_colors[max_colors][3] = {
-  { 255, 255, 255 },  //白識別：red, green, blue 値
-  { 34, 41, 49 },     //黒識別：red, green, blue 値
+  { 240, 255, 240 },  //白識別：red, green, blue 値
+  { 33, 45, 39 },     //黒識別：red, green, blue 値
   { 123, 3, 8 },      //赤
   { 48, 110, 54 },    //緑
   { 3, 39, 122 },     //青
@@ -34,7 +34,7 @@ void auto_calib() {
   timeInit = millis();
 
   float red,green,blue;
-  motors.setSpeeds(60, 60); 
+  motors.setSpeeds(100, 100); 
 
   while (1) {
     tcs.getRGB(&red, &green, &blue);

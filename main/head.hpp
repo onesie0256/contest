@@ -1,6 +1,7 @@
 #pragma once
 #include <map>
 #include <queue>
+#include <LSM303.h> //何故かここを消すとコンパイルエラー
 
 #define MySerial Serial1
 
@@ -85,6 +86,7 @@ class Descent;
 
 Pushbutton button(ZUMO_BUTTON);
 ZumoMotors motors;
+extern LSM303 compass;
 
 
 /**

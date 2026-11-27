@@ -53,8 +53,8 @@ void calibrationCompass()
   LSM303::vector<int16_t> running_max = {-32767, -32767, -32767};
 
   // モータを左右逆回転させてその場で回転し、全方位の磁気データを収集
-  motors.setLeftSpeed(200);
-  motors.setRightSpeed(-200);
+  motors.setLeftSpeed(-150);
+  motors.setRightSpeed(150);
 
   for (index = 0; index < CALIBRATION_SAMPLES; index++)
   {

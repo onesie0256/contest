@@ -48,10 +48,11 @@ int[] isStacking_p = {0,0,0};
 void setup() {
   size(1200, 600 , P3D);
   background(255);
+  surface.setLocation(500,500);
   //println(Serial.list());
   // String arduinoPort = Serial.list()[1];
   // port = new Serial(this, arduinoPort, 9600 );
-  port = new Serial(this, "com13", 9600 ); // シリアルポート名は各自の環境に合わせて適宜指定
+  port = new Serial(this, "com5", 9600 ); // シリアルポート名は各自の環境に合わせて適宜指定
   
   send_request();
   time = millis();
