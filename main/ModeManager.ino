@@ -22,20 +22,17 @@ Mode ModeManager::play()
   static long startTime = 0;
 
   if (modeMap.empty()){
-    motors.setSpeeds(0, 0);
     return Mode::Error;
   }
 
   auto result = modeMap.find(this->modeNow);
   if (result == modeMap.end()){
-    motors.setSpeeds(0, 0);
     return Mode::Error;
   }
 
   ModeClass *mc = result->second;
 
   if (this->wasModeChanged){
-    MySerial.println("change!");
     mc->whenChanged();
     startTime = millis();
     this->wasModeChanged = false;
@@ -54,22 +51,32 @@ Mode ModeManager::play()
 
 void ModeManager::changeMode(Mode next)
 {
+  MySerial.println((int)next);
   if (!(0 <= (int)next && next < Mode::Num)){
+    //MySerial.println("err1");
     return;
   }
 
   if (this->modeChangeProtect){
+    //MySerial.println("err2");
     return;
   }
 
-  
+  if (next == this->modeNow){
+    return;
+  }
 
   this->modePrev = this->modeNow;
   this->modeNow  = next;
   this->wasModeChanged = true;
 }
 
-Mode ModeManager::getModePrev() //割り込み処理の後に元に戻る関数の追加、不要であれば削除してください
+Mode ModeManager::getModeNow() const
+{
+  return this->modeNow;
+}
+
+Mode ModeManager::getModePrev() //遷移時に上書きされるので、割り込み先のwhenChanged()で保存する
 {
   return this->modePrev;
 }
@@ -89,3 +96,4 @@ void ModeManager::changeModeForce(Mode next)
   this->modeChangeProtect = true;
   this->wasModeChanged = true;
 }
+

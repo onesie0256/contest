@@ -1,4 +1,3 @@
-#pragma once
 #include "head.hpp"
 #include <math.h>
 
@@ -14,14 +13,10 @@ public:
     motors.setSpeeds(100, 100);
   }
 
-  void execute(long startTime , long nowTime) override{
-    if (nowTime - startTime >= 5000){
-      motors.setSpeeds(0, 0);
-      MM.changeMode(Mode::Forward);
-      return;
-    }
-
+  void execute(long startTime , long nowTime){
     motors.setSpeeds(100, 100);
+    float p = (float)pitch_G;
+    float r = (float)roll_G;
 
     if (angle_G >= 12){
       MM.changeMode(Mode::Climb);
@@ -32,30 +27,33 @@ public:
 class Climb : public ModeClass
 {
 private:
-  float sum_e = 0.0f;
-  unsigned long timePrev = 0;
+  float sum_e = 0.0;
+  float timePrev;
+
 
   float turnTo(float theta_r) {
+    // 0 <= theta_r < 360
+    // 0 <= direction_G < 360 
     float u;
-    float KP = 4.0f;
-    float TIinv = 2.0f / 1000.0f;
-    float e = theta_r - (float)yaw_G;
-    unsigned long timeNow = millis();
-    if (e < -180.0f) e += 360.0f;
-    if (e >= 180.0f) e -= 360.0f;
-    if (fabsf(e) > 45.0f) {
-      u = KP * e;
-    } else {
-      float dt = (float)(timeNow - timePrev);
-      sum_e += TIinv * e * dt;
-      u = KP * (e + sum_e);
+    float KP = 4.0;
+    float TIinv = 2/1000.0;
+    float e = theta_r-yaw_G;
+    float timeNow = millis();
+    if (e<-180) e+=360;
+    if (e>=180) e-=360;
+    // -180 <= e < 180
+    if (abs(e) > 45.0 ) { // |e|>45の時はP制御
+    u = KP*e;
+    } else {              // |e|<=45 の時はPI制御
+      sum_e += TIinv*e*(timeNow-timePrev);
+      u = KP*(e+sum_e);   // PI 制御
     }
-    if (u > 180.0f) u = 180.0f;
-    if (u < -180.0f) u = -180.0f;
+    if ( u> 180 ) u = 180;
+    if ( u<-180 ) u = -180;
 
     this->timePrev = timeNow;
     return u;
-  }
+}
 
 public:
   Climb(){
@@ -65,27 +63,21 @@ public:
 
   void whenChanged() override{
     motors.setSpeeds(0, 0);
-    this->sum_e = 0.0f;
+    this->sum_e = 0.0;
     this->timePrev = millis();
-    tone(3, 330);
+    tone(3,330);
   }
+  //北-90,南90
+  void execute(long startTime , long nowTime){
 
-  void execute(long startTime , long nowTime) override{
     if (nowTime - startTime > 300){
       noTone(3);
     }
-    if (nowTime - startTime >= 5000){
-      noTone(3);
-      motors.setSpeeds(0, 0);
-      MM.changeMode(Mode::Forward);
-      return;
-    }
 
-    float diff = turnTo(-90.0f);
-    motors.setSpeeds((int)(100.0f - diff), (int)(100.0f + diff));
+    float diff = turnTo(-90);
+    motors.setSpeeds(100-diff, 100+diff);
 
-    if ((nowTime - startTime >= 500) && (angle_G < 10)){
-      noTone(3);
+    if (angle_G < 10){
       MM.changeMode(Mode::Peak);
     }
   }
@@ -101,22 +93,16 @@ public:
 
   void whenChanged() override{
     motors.setSpeeds(30, 30);
-    tone(3, 330);
+    tone(3,330);
   }
 
-  void execute(long startTime , long nowTime) override{
+  void execute(long startTime , long nowTime){
+
     if (nowTime - startTime > 50){
       noTone(3);
     }
-    if (nowTime - startTime >= 3000){
-      noTone(3);
-      motors.setSpeeds(0, 0);
-      MM.changeMode(Mode::Descent);
-      return;
-    }
 
     if (angle_G > 9){
-      noTone(3);
       MM.changeMode(Mode::Descent);
     }
   }
@@ -125,30 +111,33 @@ public:
 class Descent : public ModeClass
 {
 private:
-  float sum_e = 0.0f;
-  unsigned long timePrev = 0;
+  float sum_e = 0.0;
+  float timePrev;
+
 
   float turnTo(float theta_r) {
+    // 0 <= theta_r < 360
+    // 0 <= direction_G < 360 
     float u;
-    float KP = 4.0f;
-    float TIinv = 2.0f / 1000.0f;
-    float e = theta_r - (float)yaw_G;
-    unsigned long timeNow = millis();
-    if (e < -180.0f) e += 360.0f;
-    if (e >= 180.0f) e -= 360.0f;
-    if (fabsf(e) > 45.0f) {
-      u = KP * e;
-    } else {
-      float dt = (float)(timeNow - timePrev);
-      sum_e += TIinv * e * dt;
-      u = KP * (e + sum_e);
+    float KP = 4.0;
+    float TIinv = 2/1000.0;
+    float e = theta_r-yaw_G;
+    float timeNow = millis();
+    if (e<-180) e+=360;
+    if (e>=180) e-=360;
+    // -180 <= e < 180
+    if (abs(e) > 45.0 ) { // |e|>45の時はP制御
+    u = KP*e;
+    } else {              // |e|<=45 の時はPI制御
+      sum_e += TIinv*e*(timeNow-timePrev);
+      u = KP*(e+sum_e);   // PI 制御
     }
-    if (u > 180.0f) u = 180.0f;
-    if (u < -180.0f) u = -180.0f;
+    if ( u> 180 ) u = 180;
+    if ( u<-180 ) u = -180;
 
     this->timePrev = timeNow;
     return u;
-  }
+}
 
 public:
   Descent(){
@@ -158,29 +147,22 @@ public:
 
   void whenChanged() override{
     motors.setSpeeds(0, 0);
-    this->sum_e = 0.0f;
+    this->sum_e = 0.0;
     this->timePrev = millis();
-    tone(3, 330);
+    tone(3,330);
   }
+  //北-90,南90
+  void execute(long startTime , long nowTime){
 
-  void execute(long startTime , long nowTime) override{
     if (nowTime - startTime > 300){
       noTone(3);
     }
-    if (nowTime - startTime >= 5000){
-      noTone(3);
-      motors.setSpeeds(0, 0);
-      MM.changeMode(Mode::Forward);
-      return;
-    }
 
-    float diff = turnTo(-90.0f);
-    motors.setSpeeds((int)(100.0f - diff), (int)(100.0f + diff));
+    float diff = turnTo(-90);
+    motors.setSpeeds(100-diff, 100+diff);
 
-    if ((nowTime - startTime >= 500) && (angle_G < 10)){
-      noTone(3);
-      motors.setSpeeds(0, 0);
-      MM.changeMode(Mode::Forward);
+    if (angle_G < 10){
+      MM.changeMode(Mode::Peak);
     }
   }
 };

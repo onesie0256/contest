@@ -1,10 +1,9 @@
 #pragma once
 #include <map>
+#include <math.h>
+#include <queue>
 
-#ifndef MySerial
 #define MySerial Serial1
-#endif
-
 
 /**
 * モードそれぞれを表す.モード1とか2とかの数字では表さない!
@@ -30,7 +29,6 @@ enum class Mode
   Peak,     //頂上でコップを落とす
   Descent,  //山下り
   /* A,B共通 */
-  CompassCalib,//初めにキャリブレーションをする
   BlackLine,//黒い線を踏んだ時,フィールドに復帰する
   Avoid,    //自チーム・相手チームの機体を回避する
   Reset,    //リセットモードに遷移
@@ -61,6 +59,8 @@ enum class Side : uint8_t {
   Unknown
 };
 
+extern Side startSide;
+
 /* _Gが付いてる変数の内容がprocessingに送られる! */
 extern Mode mode_G;
 extern uint8_t r_G;
@@ -68,10 +68,11 @@ extern uint8_t g_G;
 extern uint8_t b_G;
 extern uint8_t color_G;
 extern uint8_t distance_G;
-extern uint16_t pitch_G;
-extern uint16_t roll_G;
-extern uint16_t yaw_G;
+extern int16_t pitch_G;
+extern int16_t roll_G;
+extern int16_t yaw_G;
 extern uint8_t isStacking_G;
+extern uint16_t angle_G;
 
 class ModeClass;
 class ModeManager;
@@ -80,10 +81,6 @@ class B;
 class Reset;
 class FindMount;
 class Climb;
-class Peak;
-class Descent;
-class Pro7;
-class Pro8;
 
 Pushbutton button(ZUMO_BUTTON);
 ZumoMotors motors;
@@ -106,6 +103,7 @@ public:
   bool set(ModeClass *target);
   Mode play();
   void changeMode(Mode next);
+  Mode getModeNow() const;
   Mode getModePrev();
   void changeModeForce(Mode next);
 };
@@ -123,11 +121,21 @@ public:
   virtual void execute(long startTime , long nowTime)=0;
 };
 
+class Timer
+{
+private:
+  int flagStart = 0; // 0:待ち状態，1:現在計測中
+  unsigned long startTime = 0;
+public:
+  int maintainState(unsigned long period);
+  void reset();
+  void start();
+};
+
+// class Buzzer
+// {
+// private:
+// }
 float readHeading();
 float normalizeHeading(float heading);
-void updateAttitude();
-float getHomeHeading();
-Color getOwnGoalColor();
-int readUltrasonicCached(bool* isFresh = nullptr);
-void initColorSensor();
 
