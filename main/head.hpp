@@ -62,6 +62,7 @@ enum class Side : uint8_t {
 extern Side startSide;
 
 /* _Gが付いてる変数の内容がprocessingに送られる! */
+extern uint16_t angle_G;
 extern Mode mode_G;
 extern uint8_t r_G;
 extern uint8_t g_G;
@@ -81,6 +82,8 @@ class B;
 class Reset;
 class FindMount;
 class Climb;
+class Peak;
+class Descent;
 
 Pushbutton button(ZUMO_BUTTON);
 ZumoMotors motors;

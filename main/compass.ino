@@ -161,13 +161,56 @@ void checkBlackLine()
     case Mode::Forward:
     case Mode::Avoid:
     case Mode::FindMount:
-    case Mode::Return: // 保持中の黒枠もPro5へ。元のModeへ戻る。
       break;
     default:
-      return;
+      return; //Returnは帰陣用の黒線処理を使う。
   }
 
   if (color_G == (uint8_t)Color::Black){
     MM.changeMode(Mode::BlackLine);
   }
+}
+
+template <typename T> 
+int heading(LSM303::vector<T> v)
+{
+  float x_scaled =  2.0 * (float)(v.x - compass.m_min.x) / ( compass.m_max.x - compass.m_min.x) - 1.0;
+  float y_scaled =  2.0 * (float)(v.y - compass.m_min.y) / (compass.m_max.y - compass.m_min.y) - 1.0;
+
+  float angle = atan2(y_scaled, x_scaled) * 180 / M_PI;
+  angle -= 90;
+  if (angle < 0)
+    angle += 360;
+  return (int)angle;
+}
+
+float averageHeadingLP()
+{
+  static LSM303::vector<int32_t> avg_g = {
+    0, 0, 0
+  };
+
+  static LSM303::vector<int32_t> avg_a = {
+    0, 0, 0
+  };
+
+  compass.read();
+  avg_g.x = 0.2 * compass.m.x + 0.8 * avg_g.x;
+  avg_g.y = 0.2 * compass.m.y + 0.8 * avg_g.y;
+
+  avg_a.x = 0.2 * compass.a.x + 0.8 * avg_a.x;
+  avg_a.y = 0.2 * compass.a.y + 0.8 * avg_a.y;
+  avg_a.z = 0.2 * compass.a.z + 0.8 * avg_a.z;
+
+  uint16_t yaw = heading(avg_g);
+  yaw_G = yaw;
+
+  pitch_G = atan2f((float)avg_a.x , (float)avg_a.z) * 180 / M_PI;
+  roll_G = atan2f((float)avg_a.y , (float)avg_a.z) * 180 / M_PI;
+
+  angle_G = sqrt((pitch_G*pitch_G)+(roll_G*roll_G));
+
+
+  // avg is the average measure of the magnetic vector.
+  return (float)yaw;
 }
