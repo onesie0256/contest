@@ -453,7 +453,7 @@ public:
 
   // ObtainからReturnに入ったときだけ初期方向へ回転
   if (MM.getModePrev() != Mode::BlackLine){
-    turnToHome();
+    rotateToOwnGoal();
   }
 }
 
@@ -620,13 +620,12 @@ public:
     //turnBy180();
     rotateToOwnGoal();
 
-    // ② 少し前進
-    motors.setSpeeds(RETURN_DRIVE_SPEED, RETURN_DRIVE_SPEED);
+    // ② 少し後退
+    motors.setSpeeds(-RETURN_DRIVE_SPEED, -RETURN_DRIVE_SPEED);
     delay(300);
-
+    
     motors.setSpeeds(0, 0);
-    delay(200);
-
+    delay(50);
     // ③ 最初に記憶した自陣方向へ向きを修正
     rotateToOwnGoal();
 

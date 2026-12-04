@@ -157,7 +157,7 @@ void calibrationStartSide()
 // 指定した時間だけ回転する
 void turnBy180(){
 
-  const int TURN_SPEED = 120;
+  const int TURN_SPEED = 180;
   const unsigned long TURN_TIME = 1000; // 回転時間(ms)
 
   motors.setSpeeds(TURN_SPEED, -TURN_SPEED);
@@ -185,7 +185,7 @@ void rotateToOwnGoal(){
     return;
   }
 
-  const int TURN_SPEED = 120;
+  const int TURN_SPEED = 180;
   const float TOLERANCE = 8.0;
   const unsigned long TIMEOUT = 5000;
 

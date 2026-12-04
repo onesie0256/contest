@@ -58,6 +58,8 @@ void setup()
   peak = Peak();
   descent = Descent();
 
+  setupColor();
+
   button.waitForButton(); 
   auto_calib();
   tone(3,220);
