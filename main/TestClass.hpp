@@ -107,7 +107,7 @@ public:
  ******************************************/
 
 static const int JUDGE_WAIT_MS = 1000;
-static const int JUDGE_MEASURE_MS = 3000;
+static const int JUDGE_MEASURE_MS = 1500;
 
 static const int JUDGE_SAMPLE_INTERVAL = 100;
 static const int JUDGE_BASELINE_SAMPLES = 5;
