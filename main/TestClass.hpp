@@ -107,7 +107,7 @@ public:
  ******************************************/
 
 static const int JUDGE_WAIT_MS = 1000;
-static const int JUDGE_MEASURE_MS = 3000;
+static const int JUDGE_MEASURE_MS = 1500;
 
 static const int JUDGE_SAMPLE_INTERVAL = 100;
 static const int JUDGE_BASELINE_SAMPLES = 5;
@@ -255,10 +255,10 @@ static const int OBTAIN_SPEED = 150;
 static const int OBTAIN_DISTANCE = 5;
 
 // 距離の急激な変化を判断する閾値
-static const int OBTAIN_CHANGE_THRESHOLD = 10;
+static const int OBTAIN_CHANGE_THRESHOLD = 15;
 
 // 停止して様子を見る時間
-static const int OBTAIN_WAIT_MS = 3000;
+static const int OBTAIN_WAIT_MS = 1500;
 
 // 元の距離に戻ったと判断する許容範囲
 static const int OBTAIN_RECOVERY_RANGE = 5;
@@ -453,7 +453,7 @@ public:
 
   // ObtainからReturnに入ったときだけ初期方向へ回転
   if (MM.getModePrev() != Mode::BlackLine){
-    turnToHome();
+    rotateToOwnGoal();
   }
 }
 
@@ -617,16 +617,15 @@ public:
 
     MySerial.println("Return BlackLine Recovery");
 
-    // ① 180度回転
-    turnBy180();
+    //turnBy180();
+    rotateToOwnGoal();
 
-    // ② 少し前進
-    motors.setSpeeds(RETURN_DRIVE_SPEED, RETURN_DRIVE_SPEED);
+    // ② 少し後退
+    motors.setSpeeds(-RETURN_DRIVE_SPEED, -RETURN_DRIVE_SPEED);
     delay(300);
-
+    
     motors.setSpeeds(0, 0);
-    delay(200);
-
+    delay(50);
     // ③ 最初に記憶した自陣方向へ向きを修正
     rotateToOwnGoal();
 
@@ -875,64 +874,6 @@ public:
     }
 
     MM.changeMode(Mode::Forward);
-  }
-};
-
-/*******************************************
- * Pro6 / Rotate : 回転・障害物検知
- *
- * 1秒間回転
- * 15cm以内に障害物を検知したらJudgeへ
- * 障害物がなければForwardへ
- ******************************************/
-
-static const int ROTATE_SPEED = 150;
-static const int ROTATE_TIME = 1000;
-static const int ROTATE_DETECT_DISTANCE = 30;
-
-class Pro6 : public ModeClass
-{
-public:
-
-  Pro6(){
-    this->myMode = Mode::Rotate;
-    MM.set(this);
-  }
-
-  void whenChanged() override{
-
-    motors.setSpeeds(0, 0);
-
-    MySerial.println("Rotate Start");
-  }
-
-  void execute(long startTime, long nowTime) override{
-
-    // 超音波センサで距離を測定
-    int dist = readUltrasonicDistance();
-
-    // 15cm以内に障害物を検知
-    if (dist >= 0 && dist <= ROTATE_DETECT_DISTANCE){
-
-      motors.setSpeeds(0, 0);
-
-      MySerial.println("Object detected in Rotate");
-
-      MM.changeMode(Mode::Judge);
-      return;
-    }
-
-    // 1秒経過したらForwardへ
-    if (nowTime - startTime >= ROTATE_TIME){
-
-      motors.setSpeeds(0, 0);
-
-      MM.changeMode(Mode::Forward);
-      return;
-    }
-
-    // その場で右回転
-    motors.setSpeeds(ROTATE_SPEED, -ROTATE_SPEED);
   }
 };
 
