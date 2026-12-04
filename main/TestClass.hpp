@@ -255,10 +255,10 @@ static const int OBTAIN_SPEED = 150;
 static const int OBTAIN_DISTANCE = 5;
 
 // 距離の急激な変化を判断する閾値
-static const int OBTAIN_CHANGE_THRESHOLD = 10;
+static const int OBTAIN_CHANGE_THRESHOLD = 15;
 
 // 停止して様子を見る時間
-static const int OBTAIN_WAIT_MS = 3000;
+static const int OBTAIN_WAIT_MS = 1500;
 
 // 元の距離に戻ったと判断する許容範囲
 static const int OBTAIN_RECOVERY_RANGE = 5;
