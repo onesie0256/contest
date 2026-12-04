@@ -11,7 +11,6 @@
 
 
 /* _Gが付いてるこれらの変数の内容がprocessingに送られる! */
-uint16_t angle_G = 0;
 Mode mode_G = Mode::Mode0_A;
 uint8_t r_G = 0;
 uint8_t g_G = 0;

@@ -617,8 +617,8 @@ public:
 
     MySerial.println("Return BlackLine Recovery");
 
-    // ① 180度回転
-    turnBy180();
+    //turnBy180();
+    rotateToOwnGoal();
 
     // ② 少し前進
     motors.setSpeeds(RETURN_DRIVE_SPEED, RETURN_DRIVE_SPEED);
@@ -875,64 +875,6 @@ public:
     }
 
     MM.changeMode(Mode::Forward);
-  }
-};
-
-/*******************************************
- * Pro6 / Rotate : 回転・障害物検知
- *
- * 1秒間回転
- * 15cm以内に障害物を検知したらJudgeへ
- * 障害物がなければForwardへ
- ******************************************/
-
-static const int ROTATE_SPEED = 150;
-static const int ROTATE_TIME = 1000;
-static const int ROTATE_DETECT_DISTANCE = 30;
-
-class Pro6 : public ModeClass
-{
-public:
-
-  Pro6(){
-    this->myMode = Mode::Rotate;
-    MM.set(this);
-  }
-
-  void whenChanged() override{
-
-    motors.setSpeeds(0, 0);
-
-    MySerial.println("Rotate Start");
-  }
-
-  void execute(long startTime, long nowTime) override{
-
-    // 超音波センサで距離を測定
-    int dist = readUltrasonicDistance();
-
-    // 15cm以内に障害物を検知
-    if (dist >= 0 && dist <= ROTATE_DETECT_DISTANCE){
-
-      motors.setSpeeds(0, 0);
-
-      MySerial.println("Object detected in Rotate");
-
-      MM.changeMode(Mode::Judge);
-      return;
-    }
-
-    // 1秒経過したらForwardへ
-    if (nowTime - startTime >= ROTATE_TIME){
-
-      motors.setSpeeds(0, 0);
-
-      MM.changeMode(Mode::Forward);
-      return;
-    }
-
-    // その場で右回転
-    motors.setSpeeds(ROTATE_SPEED, -ROTATE_SPEED);
   }
 };
 
