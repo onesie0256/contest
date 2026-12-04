@@ -147,6 +147,3 @@ Color Nearest_Neighbor();
 
 // Return中に自陣のゴール方向へ回転する関数
 void rotateToOwnGoal();
-
-void turnBy180();
-void rotateToOwnGoal();

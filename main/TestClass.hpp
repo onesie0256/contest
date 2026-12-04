@@ -107,12 +107,12 @@ public:
  ******************************************/
 
 static const int JUDGE_WAIT_MS = 1000;
-static const int JUDGE_MEASURE_MS = 3000;
+static const int JUDGE_MEASURE_MS = 1500;
 
 static const int JUDGE_SAMPLE_INTERVAL = 100;
 static const int JUDGE_BASELINE_SAMPLES = 5;
-static const int JUDGE_MOVE_THRESHOLD = 5;
-static const int JUDGE_MOVE_CONFIRM_COUNT = 3;
+static const int JUDGE_MOVE_THRESHOLD = 5.0;
+static const int JUDGE_MOVE_CONFIRM_COUNT = 5;
 
 class Pro2 : public ModeClass
 {
@@ -122,9 +122,9 @@ private:
   long measureStartTime = 0;
   long lastSampleTime = 0;
 
-  int baselineSum = 0;
+  float baselineSum = 0;
   int baselineCount = 0;
-  int baselineDist = -1;
+  float baselineDist = -1;
 
   int movedCount = 0;
 
@@ -177,14 +177,14 @@ public:
 
     lastSampleTime = nowTime;
 
-    int dist = readUltrasonicDistance();
+    float dist = readUltrasonicDistance();
 
     // 測定に失敗した場合は無視
-    if (dist < 0){
+    if (dist < 0.0){
       return;
     }
 
-    distance_G = constrain(dist, 0, 255);
+    distance_G = constrain((uint8_t)dist, 0, 255);
 
     // 最初の5回で基準距離を計算
     if (baselineCount < JUDGE_BASELINE_SAMPLES){
@@ -194,7 +194,7 @@ public:
 
       if (baselineCount == JUDGE_BASELINE_SAMPLES){
 
-        baselineDist = baselineSum / JUDGE_BASELINE_SAMPLES;
+        baselineDist = baselineSum / (float)JUDGE_BASELINE_SAMPLES;
 
         MySerial.print("Baseline Distance: ");
         MySerial.println(baselineDist);
@@ -255,10 +255,10 @@ static const int OBTAIN_SPEED = 150;
 static const int OBTAIN_DISTANCE = 5;
 
 // 距離の急激な変化を判断する閾値
-static const int OBTAIN_CHANGE_THRESHOLD = 10;
+static const int OBTAIN_CHANGE_THRESHOLD = 15;
 
 // 停止して様子を見る時間
-static const int OBTAIN_WAIT_MS = 3000;
+static const int OBTAIN_WAIT_MS = 1500;
 
 // 元の距離に戻ったと判断する許容範囲
 static const int OBTAIN_RECOVERY_RANGE = 5;
@@ -453,7 +453,7 @@ public:
 
   // ObtainからReturnに入ったときだけ初期方向へ回転
   if (MM.getModePrev() != Mode::BlackLine){
-    turnToHome();
+    rotateToOwnGoal();
   }
 }
 
@@ -462,7 +462,9 @@ public:
     Color c = (Color)color_G;
 
     // 赤または青を踏んだらゴール
-    if (c == Color::Red || c == Color::Blue){
+    if (c == Color::Red ||
+    c == Color::Blue ||
+    c == Color::Magenta){
 
       motors.setSpeeds(0, 0);
 
@@ -610,30 +612,7 @@ public:
       return;
     }
 
-  // Return中に黒線を踏んだ場合
-  if (resumeMode == Mode::Return){
-
-    motors.setSpeeds(0, 0);
-
-    MySerial.println("Return BlackLine Recovery");
-
-    // ① 180度回転
-    turnBy180();
-
-    // ② 少し前進
-    motors.setSpeeds(RETURN_DRIVE_SPEED, RETURN_DRIVE_SPEED);
-    delay(300);
-
-    motors.setSpeeds(0, 0);
-    delay(200);
-
-    // ③ 最初に記憶した自陣方向へ向きを修正
-    rotateToOwnGoal();
-
-    // ④ Returnへ復帰
-    MM.changeMode(Mode::Return);
-    return;
-  }
+  
 
   // Return以外は従来の黒線回避
 switch (phase){
@@ -671,10 +650,34 @@ switch (phase){
           motors.setSpeeds(0, 0);
           MM.changeMode(resumeMode);
         }
-        return;
+        if (resumeMode != Mode::Return)
+          return;
       }
-    }
-  
+
+      // Return中に黒線を踏んだ場合
+  if (resumeMode == Mode::Return){
+
+    motors.setSpeeds(0, 0);
+
+    MySerial.println("Return BlackLine Recovery");
+
+    //turnBy180();
+    rotateToOwnGoal();
+
+    // ② 少し後退
+    motors.setSpeeds(-RETURN_DRIVE_SPEED, -RETURN_DRIVE_SPEED);
+    delay(300);
+    
+    motors.setSpeeds(0, 0);
+    delay(50);
+    // ③ 最初に記憶した自陣方向へ向きを修正
+    rotateToOwnGoal();
+
+    // ④ Returnへ復帰
+    MM.changeMode(Mode::Return);
+    return;
+  }
+}
 };
 
 /*******************************************
@@ -746,14 +749,19 @@ public:
 }
 
 };
-
 /*******************************************
  * Resume : ゴール後にフィールドへ復帰
  ******************************************/
 
-static const int RESUME_BACK_SPEED = 150;
-static const int RESUME_BACK_TIME  = 300;
+// 前進設定
+static const int RESUME_FORWARD_SPEED = 150;
+static const int RESUME_FORWARD_TIME  = 700;
 
+// 後退設定
+static const int RESUME_BACK_SPEED = 150;
+static const int RESUME_BACK_TIME  = 600;
+
+// 回転設定
 static const int RESUME_TURN_SPEED = 200;
 static const int RESUME_TURN_TIME  = 1000;
 
@@ -775,25 +783,31 @@ public:
 
   void execute(long startTime, long nowTime) override{
 
-    // 少し後退
+    // ① 前進
+    motors.setSpeeds(RESUME_FORWARD_SPEED, RESUME_FORWARD_SPEED);
+    delay(RESUME_FORWARD_TIME);
+
+    motors.setSpeeds(0, 0);
+    delay(200);
+
+    // ② 後退
     motors.setSpeeds(-RESUME_BACK_SPEED, -RESUME_BACK_SPEED);
     delay(RESUME_BACK_TIME);
 
     motors.setSpeeds(0, 0);
     delay(200);
 
-    // 180度回転
+    // ③ 180度回転
     motors.setSpeeds(RESUME_TURN_SPEED, -RESUME_TURN_SPEED);
     delay(RESUME_TURN_TIME);
 
     motors.setSpeeds(0, 0);
     delay(300);
 
-    // Forwardへ復帰
+    // ④ Forwardへ復帰
     MM.changeMode(Mode::Forward);
   }
 };
-
 /* ================================================================
  * pro11 / CompassCalib : スタート位置での向きから、自ゴールがどちら側かを判定
  * スタート位置に置いてボタンを押す
@@ -875,64 +889,6 @@ public:
     }
 
     MM.changeMode(Mode::Forward);
-  }
-};
-
-/*******************************************
- * Pro6 / Rotate : 回転・障害物検知
- *
- * 1秒間回転
- * 15cm以内に障害物を検知したらJudgeへ
- * 障害物がなければForwardへ
- ******************************************/
-
-static const int ROTATE_SPEED = 150;
-static const int ROTATE_TIME = 1000;
-static const int ROTATE_DETECT_DISTANCE = 30;
-
-class Pro6 : public ModeClass
-{
-public:
-
-  Pro6(){
-    this->myMode = Mode::Rotate;
-    MM.set(this);
-  }
-
-  void whenChanged() override{
-
-    motors.setSpeeds(0, 0);
-
-    MySerial.println("Rotate Start");
-  }
-
-  void execute(long startTime, long nowTime) override{
-
-    // 超音波センサで距離を測定
-    int dist = readUltrasonicDistance();
-
-    // 15cm以内に障害物を検知
-    if (dist >= 0 && dist <= ROTATE_DETECT_DISTANCE){
-
-      motors.setSpeeds(0, 0);
-
-      MySerial.println("Object detected in Rotate");
-
-      MM.changeMode(Mode::Judge);
-      return;
-    }
-
-    // 1秒経過したらForwardへ
-    if (nowTime - startTime >= ROTATE_TIME){
-
-      motors.setSpeeds(0, 0);
-
-      MM.changeMode(Mode::Forward);
-      return;
-    }
-
-    // その場で右回転
-    motors.setSpeeds(ROTATE_SPEED, -ROTATE_SPEED);
   }
 };
 

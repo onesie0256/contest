@@ -19,13 +19,26 @@ unsigned int ave_colors[max_colors][3] = {
   { 255, 255, 93 }    //イエロー
 };
 
+void setupColor()
+{
+  Wire.begin();
+  tcs.begin();
+}
+
 void getColor()
 {
   float red,green,blue;
   tcs.getRGB(&red, &green, &blue);
-  r_G = map(int(red), r_min, r_max, 0, 255);
-  g_G = map(int(green), g_min, g_max, 0, 255);
-  b_G = map(int(blue), b_min, b_max, 0, 255);
+  //r_G = map(int(red), r_min, r_max, 0, 255);
+  //g_G = map(int(green), g_min, g_max, 0, 255);
+  //b_G = map(int(blue), b_min, b_max, 0, 255);
+
+  unsigned int r_hi = (r_max > r_min) ? r_max : (r_min + 1);
+  unsigned int g_hi = (g_max > g_min) ? g_max : (g_min + 1);
+  unsigned int b_hi = (b_max > b_min) ? b_max : (b_min + 1);
+  r_G = (uint8_t)constrain(map((long)red, (long)r_min, (long)r_hi, 0L, 255L), 0L, 255L);
+  g_G = (uint8_t)constrain(map((long)green, (long)g_min, (long)g_hi, 0L, 255L), 0L, 255L);
+  b_G = (uint8_t)constrain(map((long)blue, (long)b_min, (long)b_hi, 0L, 255L), 0L, 255L);
 }
 
 void auto_calib() {
@@ -38,19 +51,13 @@ void auto_calib() {
 
   while (1) {
     tcs.getRGB(&red, &green, &blue);
-
-  red = map(int(red), r_min, r_max, 0, 255);
-  //ここに Green 値・Blue 値の処理を記述
-  green = map(int(green), g_min, g_max, 0, 255);
-  blue = map(int(blue), b_min, b_max, 0, 255);
-    tcs.getRGB(&red, &green, &blue);
     if (red > r_max) r_max = red;
     if (red < r_min) r_min = red;
     Serial.print("r_min, r_max = ");
     Serial.print(r_min);
     Serial.print(", ");
     Serial.println(r_max);
-    //ここに Green 値・Blue 値の処理を記述
+
     if (green > g_max) g_max = green;
     if (green < g_min) g_min = green;
     Serial.print("g_min, g_max = ");
@@ -67,6 +74,9 @@ void auto_calib() {
     delay(10);
     if (millis() - timeInit > cal_time) {
       motors.setSpeeds(0, 0);
+      if (r_max <= r_min) r_max = r_min + 1;
+      if (g_max <= g_min) g_max = g_min + 1;
+      if (b_max <= b_min) b_max = b_min + 1;
       return;
     }
   }
@@ -80,10 +90,15 @@ Color Nearest_Neighbor() {
   for (int i = 0; i < max_colors; i++) {  // i は設定したカラーのラベル
     distance = sqrt((float)((r_G - ave_colors[i][0]) * (r_G - ave_colors[i][0])) + (float)((g_G - ave_colors[i][1]) * (g_G - ave_colors[i][1])) + (float)((b_G - ave_colors[i][2]) * (b_G - ave_colors[i][2])));
 
-    if (distance < minDistance) {  //最短距離の判定
-      minDistance = distance;
-      color = i;
-    }
+   // 黒色は基準RGBから一定距離以内の場合だけ認める
+if (i == 1 && distance > 45.0) {
+  continue;
+}
+
+if (distance < minDistance) {
+  minDistance = distance;
+  color = i;
+}
   }
 
   Color rtn;

@@ -9,7 +9,7 @@ final String[] colorToStr = {
 final String[] modeToStr = {
   "Mode0_A", "Forward", "Rotate", "Judge", "Obtain", "Return", "Resume",
   "Mode0_B", "FindMount", "Climb", "Peak", "Descent",
-  "CompassCalib", "BlackLine", "Avoid", "Reset", "Error"
+   "BlackLine", "Avoid", "Reset", "Error"
 };
 
 // 範囲外の値が来ても落ちないように文字列へ変換する
@@ -22,21 +22,25 @@ String lookup(String[] table, int index) {
 
 final int[] origin_x  = {0 , 600 , 0};
 final int[] origin_y = {0 , 300 , 300};
-final int _w = 1200;
-final int _h = 600;
+// drawWindow 1個分の大きさ (画面 1200x600 を 2x2 に分割)
+final int _w = 600;
+final int _h = 300;
 
-Serial port;
+// 機体ごとの設定。同じ列の機体アドレスとポートが1対1で対応する
+final int[] addresses = {37, 38, 39};                    // 機体のアドレス (37からの連番)
+final String[] portNames = {"COM6", "COM5", "COM13"};    // 各機体とつながるポート (環境に合わせて指定)
+
+Serial[] ports = new Serial[3];            // 開けなかったポートは null のまま
+boolean[] sof_f = {false, false, false};   // SoF(Start of flame) を発見したかどうかのフラグ (ポートごと)
+int[] sentTime = {0,0,0};                  // 最後に要求を送った時刻 (ポートごと)
+final int timeOut = 1000;
+final int frameLen = 15;                   // 'H'より後のバイト数 (アドレス1 + 種別1 + データ13)
+
 int[] mode = {0,0,0};
 int green, red, blue;
 int[] green_p = {0,0,0};
 int[] red_p = {0,0,0};
 int[] blue_p = {0,0,0};
-boolean sof_f = false; // SoF(Start of flame) を発見したかどうかのフラグ
-int time = 0;
-final int timeOut = 1000;
-final byte target = 37;
-int packet = 0;
-int recentAddress = 0;
 
 int[] color_p = {0,0,0};
 int[] distance_p = {0,0,0};
@@ -47,30 +51,34 @@ int[] isStacking_p = {0,0,0};
 
 void setup() {
   size(1200, 600 , P3D);
+  pixelDensity(1); // 高解像度の画面で自動的に2倍表示になるのを防ぐ
   background(255);
-  //println(Serial.list());
-  // String arduinoPort = Serial.list()[1];
-  // port = new Serial(this, arduinoPort, 9600 );
-  port = new Serial(this, "com13", 9600 ); // シリアルポート名は各自の環境に合わせて適宜指定
-  
-  send_request();
-  time = millis();
+  println(Serial.list()); // 使えるポートの一覧
+  for (int i = 0; i < ports.length; i++) {
+    openPort(i);
+  }
+}
+
+// i番目の機体のポートを開いて、最初の要求を送る
+void openPort(int i) {
+  try {
+    ports[i] = new Serial(this, portNames[i], 9600);
+  } catch (RuntimeException e) { // 1つ開けなくても残りは動かす
+    println(portNames[i] + " を開けません: " + e.getMessage());
+    return;
+  }
+  send_request(i);
 }
 
 void draw() {
   background(255);
-  stroke(0);
-  fill(255);
-  
+  ortho(); // 平行投影にして、画面上の位置によって3Dの見え方が変わらないようにする
+
   drawWindow(0 , 0 , 37);
-  //drawWindow(600 , 0 , 38);
-  //drawWindow(0 , 300 , 39);
-  
-  if (millis() - time >= timeOut){
-    send_request();
-    println("リクエスト再送信");
-    time = millis();
-  }
+  drawWindow(600 , 0 , 38);
+  drawWindow(0 , 300 , 39);
+
+  checkTimeout();
 }
 
 void drawWindow(int x , int y , int address)
@@ -78,12 +86,17 @@ void drawWindow(int x , int y , int address)
   int idx = address - 37;
   int w = x + _w;
   int h = y + _h;
+  pushStyle(); // 色や文字サイズの設定を保存
+  stroke(0);
   noFill();
   rect(x, y, _w, _h);
   //rect(w-250, y, 250, 250);
   textSize(50);
   fill(0);
   text("Num.", x+20, y+40); text(str(address), x+150, y+40);
+  textSize(20);
+  text(portNames[idx] + (ports[idx] == null ? " (open failed)" : ""), x+20, y+75);
+  textSize(50);
   text("mode: ", 20+x, h-10); text(lookup(modeToStr, mode[idx]), x+170, h-10);
   String rgbText = "R:"+str(red_p[idx])+"G:"+str(green_p[idx])+"B:"+str(blue_p[idx]);
   text(rgbText, 20+x, h-60);
@@ -105,19 +118,22 @@ void drawWindow(int x , int y , int address)
   rect(w-250-100, y, 100, 100);
   
   stroke(255);
-  translate(600,300,-100);
+  pushMatrix(); // 座標系を保存
+  translate(x+470, y+130, 0); // ウィンドウ内の右側に3Dモデルを配置
+  scale(0.4);                 // ウィンドウに収まる大きさに縮小
   rotateX(radians(-30));
   rotateY(radians(135));
-  
+
+  strokeWeight(2); // 1pxだと線が欠けて見えるので太くする
   drawAxis();
   //rotateX(radians((float)pitch_p[idx]));
   rotateY(- radians((float)yaw_p[idx]-270));
   fill(255);
   stroke(0);
   box(100,100,400);
-  
-  
-  
+
+  popMatrix(); // 座標系を元に戻す
+  popStyle();  // 色や文字サイズの設定を元に戻す
 }
 
 void keyPressed() { // keyが押されると呼ばれる関数
@@ -176,53 +192,59 @@ int receiveStr(Serial p)
 
 // 通信方式2
 final int basicLen = 2; // Hの後ろのヘッダ(アドレス, パケット種別)のバイト数
-void serialEvent(Serial p) {
+public synchronized void serialEvent(Serial p) {
 
-  int l = p.available(); // 受信バッファ内のデータ数
+  int i = portIndex(p); // どの機体のポートか
+  if (i < 0) return;
   boolean bod_f = false; // 1組のデータ(block of data)が得られたか？
 
-  while (l>0) { // 受信バッファ内にデータがある場合
-    if (sof_f == false) { // SoFを発見していない場合
+  while (p.available() > 0) { // 受信バッファ内にデータがある場合
+    if (sof_f[i] == false) { // SoFを発見していない場合
       if (p.read() == 'H') { // SoF(Start of Frame)の検査
-        sof_f = true; // SoFの発見
+        sof_f[i] = true; // SoFの発見
       }
-      l--; // 受信バッファのデータ数の修正
+      continue;
     }
-    if (sof_f == true) { // SoFを発見している場合
-      if (l >= 15) { // 受信バッファのデータ数がヘッダ長以上
-        recentAddress = p.read();
-        packet = p.read();
-        println(l);
-        println(recentAddress);
-        receiveData(p,recentAddress);
-        
-        //switch (packet){
-        //  case 1:
-        //  l -= receiveData(p);
-        //  break;
-        //  default:
-        //  break;
-        //}
+    if (p.available() < frameLen) break; // 1組分がそろうまで待つ
 
-        bod_f = true; // 1組のデータを読み込んだ
-        sof_f = false; // 1組のデータを読み取ったのでSoFの発見をクリア
-        l -= 15; // 受信バッファのデータ数の修正
-        time = millis();
-      } else { // 受信バッファのデータ数不足の場合
-        break; // whileループを中断
-      }
+    // このポートの機体のデータ以外 (デバッグ用の文字列など) は読み飛ばす
+    if (p.read() != addresses[i] || p.read() != 1) { // 1 は PacketType::Data
+      sof_f[i] = false;
+      continue;
     }
+    receiveData(p, addresses[i]);
+    bod_f = true; // 1組のデータを読み込んだ
+    sof_f[i] = false; // 1組のデータを読み取ったのでSoFの発見をクリア
   }
   if (bod_f == true) // 1組のデータを読み込んだので
-    send_request(); // 次のデータ送信要求を送信
+    send_request(i); // 同じ機体に次のデータ送信要求を送信
 }
-// このプログラムではHに続くデータが6つ（1バイトのデータが6つ）で一組を想定している．
-// プログラム中の6の部分は適宜変更が必要
 
-void send_request(){
-  port.write('H');
-  port.write(target);
-  port.write(1);
+// ポートに対応する番号を返す (見つからなければ -1)
+int portIndex(Serial p){
+  for (int i = 0; i < ports.length; i++) {
+    if (ports[i] == p) return i;
+  }
+  return -1;
+}
+
+// i番目の機体に、対応するポートからデータ送信要求を送る
+void send_request(int i){
+  ports[i].write('H');
+  ports[i].write(addresses[i]);
+  ports[i].write(1);
+  sentTime[i] = millis();
+}
+
+// 一定時間返事がないポートには、要求を送り直す
+synchronized void checkTimeout(){
+  for (int i = 0; i < ports.length; i++) {
+    if (ports[i] == null || millis() - sentTime[i] < timeOut) continue;
+    println(portNames[i] + " (" + addresses[i] + ") から応答なし. 再送信");
+    ports[i].clear();  // 途中まで届いたデータは捨てる
+    sof_f[i] = false;
+    send_request(i);
+  }
 }
 
 /**
