@@ -185,7 +185,7 @@ void rotateToOwnGoal(){
     return;
   }
 
-  const int TURN_SPEED = 120;
+  const int TURN_SPEED = 180;
   const float TOLERANCE = 8.0;
   const unsigned long TIMEOUT = 5000;
 

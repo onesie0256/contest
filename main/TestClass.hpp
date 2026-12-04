@@ -111,8 +111,8 @@ static const int JUDGE_MEASURE_MS = 1500;
 
 static const int JUDGE_SAMPLE_INTERVAL = 100;
 static const int JUDGE_BASELINE_SAMPLES = 5;
-static const int JUDGE_MOVE_THRESHOLD = 5.0;
-static const int JUDGE_MOVE_CONFIRM_COUNT = 5;
+static const int JUDGE_MOVE_THRESHOLD = 5;
+static const int JUDGE_MOVE_CONFIRM_COUNT = 3;
 
 class Pro2 : public ModeClass
 {
@@ -122,9 +122,9 @@ private:
   long measureStartTime = 0;
   long lastSampleTime = 0;
 
-  float baselineSum = 0;
+  int baselineSum = 0;
   int baselineCount = 0;
-  float baselineDist = -1;
+  int baselineDist = -1;
 
   int movedCount = 0;
 
@@ -177,14 +177,14 @@ public:
 
     lastSampleTime = nowTime;
 
-    float dist = readUltrasonicDistance();
+    int dist = readUltrasonicDistance();
 
     // 測定に失敗した場合は無視
-    if (dist < 0.0){
+    if (dist < 0){
       return;
     }
 
-    distance_G = constrain((uint8_t)dist, 0, 255);
+    distance_G = constrain(dist, 0, 255);
 
     // 最初の5回で基準距離を計算
     if (baselineCount < JUDGE_BASELINE_SAMPLES){
@@ -194,7 +194,7 @@ public:
 
       if (baselineCount == JUDGE_BASELINE_SAMPLES){
 
-        baselineDist = baselineSum / (float)JUDGE_BASELINE_SAMPLES;
+        baselineDist = baselineSum / JUDGE_BASELINE_SAMPLES;
 
         MySerial.print("Baseline Distance: ");
         MySerial.println(baselineDist);
@@ -462,9 +462,7 @@ public:
     Color c = (Color)color_G;
 
     // 赤または青を踏んだらゴール
-    if (c == Color::Red ||
-    c == Color::Blue ||
-    c == Color::Magenta){
+    if (c == Color::Red || c == Color::Blue){
 
       motors.setSpeeds(0, 0);
 
@@ -612,7 +610,29 @@ public:
       return;
     }
 
-  
+  // Return中に黒線を踏んだ場合
+  if (resumeMode == Mode::Return){
+
+    motors.setSpeeds(0, 0);
+
+    MySerial.println("Return BlackLine Recovery");
+
+    //turnBy180();
+    rotateToOwnGoal();
+
+    // ② 少し後退
+    motors.setSpeeds(-RETURN_DRIVE_SPEED, -RETURN_DRIVE_SPEED);
+    delay(300);
+    
+    motors.setSpeeds(0, 0);
+    delay(50);
+    // ③ 最初に記憶した自陣方向へ向きを修正
+    rotateToOwnGoal();
+
+    // ④ Returnへ復帰
+    MM.changeMode(Mode::Return);
+    return;
+  }
 
   // Return以外は従来の黒線回避
 switch (phase){
@@ -650,34 +670,10 @@ switch (phase){
           motors.setSpeeds(0, 0);
           MM.changeMode(resumeMode);
         }
-        if (resumeMode != Mode::Return)
-          return;
+        return;
       }
-
-      // Return中に黒線を踏んだ場合
-  if (resumeMode == Mode::Return){
-
-    motors.setSpeeds(0, 0);
-
-    MySerial.println("Return BlackLine Recovery");
-
-    //turnBy180();
-    rotateToOwnGoal();
-
-    // ② 少し後退
-    motors.setSpeeds(-RETURN_DRIVE_SPEED, -RETURN_DRIVE_SPEED);
-    delay(300);
-    
-    motors.setSpeeds(0, 0);
-    delay(50);
-    // ③ 最初に記憶した自陣方向へ向きを修正
-    rotateToOwnGoal();
-
-    // ④ Returnへ復帰
-    MM.changeMode(Mode::Return);
-    return;
-  }
-}
+    }
+  
 };
 
 /*******************************************
@@ -749,19 +745,14 @@ public:
 }
 
 };
+
 /*******************************************
  * Resume : ゴール後にフィールドへ復帰
  ******************************************/
 
-// 前進設定
-static const int RESUME_FORWARD_SPEED = 150;
-static const int RESUME_FORWARD_TIME  = 700;
-
-// 後退設定
 static const int RESUME_BACK_SPEED = 150;
-static const int RESUME_BACK_TIME  = 600;
+static const int RESUME_BACK_TIME  = 300;
 
-// 回転設定
 static const int RESUME_TURN_SPEED = 200;
 static const int RESUME_TURN_TIME  = 1000;
 
@@ -783,31 +774,25 @@ public:
 
   void execute(long startTime, long nowTime) override{
 
-    // ① 前進
-    motors.setSpeeds(RESUME_FORWARD_SPEED, RESUME_FORWARD_SPEED);
-    delay(RESUME_FORWARD_TIME);
-
-    motors.setSpeeds(0, 0);
-    delay(200);
-
-    // ② 後退
+    // 少し後退
     motors.setSpeeds(-RESUME_BACK_SPEED, -RESUME_BACK_SPEED);
     delay(RESUME_BACK_TIME);
 
     motors.setSpeeds(0, 0);
     delay(200);
 
-    // ③ 180度回転
+    // 180度回転
     motors.setSpeeds(RESUME_TURN_SPEED, -RESUME_TURN_SPEED);
     delay(RESUME_TURN_TIME);
 
     motors.setSpeeds(0, 0);
     delay(300);
 
-    // ④ Forwardへ復帰
+    // Forwardへ復帰
     MM.changeMode(Mode::Forward);
   }
 };
+
 /* ================================================================
  * pro11 / CompassCalib : スタート位置での向きから、自ゴールがどちら側かを判定
  * スタート位置に置いてボタンを押す
