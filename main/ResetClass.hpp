@@ -27,17 +27,25 @@ public:
     switch(color_G){
       case (uint8_t)(Color::Yellow) : {
         MM.changeModeForce(Mode::Mode0_A);
-        // digitalWrite(13,HIGH);
-        // delay(1000);
-        // digitalWrite(13,LOW);
+        tone(3,440);
+        delay(200);
+        noTone(3);
+        delay(200);
+        tone(3,440);
+        delay(1000);
+        noTone(3);
         break;
       }
 
       case (uint8_t)(Color::Green) : {
-        MM.changeModeForce(Mode::FindMount);
-        // digitalWrite(13,HIGH);
-        // delay(1000);
-        // digitalWrite(13,LOW);
+        MM.changeModeForce(Mode::Mode0_B);
+        tone(3,440);
+        delay(1000);
+        noTone(3);
+        delay(200);
+        tone(3,440);
+        delay(200);
+        noTone(3);
         break;
       }
       
@@ -45,5 +53,3 @@ public:
     }
   }
 };
-
-extern Reset r;

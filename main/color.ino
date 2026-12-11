@@ -12,7 +12,7 @@ unsigned int ave_colors[max_colors][3] = {
   { 255, 255, 255 },  //白識別：red, green, blue 値
   { 34, 41, 49 },     //黒識別：red, green, blue 値
   { 123, 3, 8 },      //赤
-  { 48, 110, 54 },    //緑
+  { 27, 70, 22 },    //緑
   { 3, 39, 122 },     //青
   { 35, 139, 221 },   //シアン
   { 119, 5, 49 },     //マゼンタ
@@ -111,4 +111,10 @@ Color Nearest_Neighbor() {
   }
 
   return rtn;
+}
+
+void manualColor()
+{
+  r_min = 34; g_min = 48; b_min = 61;
+  r_max = 255; g_max = 255; b_max = 255;
 }
