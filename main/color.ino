@@ -7,16 +7,17 @@ unsigned int r_min = 30000, g_min = 30000, b_min = 30000;
 unsigned int r_max = 0, g_max = 0, b_max = 0;
 
 
-#define max_colors 8  //NN: 識別したい色の数
+#define max_colors 5  //NN: 識別したい色の数
 unsigned int ave_colors[max_colors][3] = {
   { 255, 255, 255 },  //白識別：red, green, blue 値
   { 34, 41, 49 },     //黒識別：red, green, blue 値
   { 123, 3, 8 },      //赤
-  { 27, 70, 22 },    //緑
+  //{ 27, 70, 22 },    //緑
   { 3, 39, 122 },     //青
-  { 35, 139, 221 },   //シアン
-  { 119, 5, 49 },     //マゼンタ
-  { 255, 255, 93 }    //イエロー
+  //{ 35, 139, 221 },   //シアン
+  //{ 119, 5, 49 },     //マゼンタ
+  //{ 255, 255, 93 }    //イエロー
+  {115,140,143}
 };
 
 void setupColor()
@@ -107,11 +108,8 @@ if (distance < minDistance) {
     case 0: rtn = Color::White; break;
     case 1: rtn = Color::Black; break;
     case 2: rtn = Color::Red; break;
-    case 3: rtn = Color::Green; break;
-    case 4: rtn = Color::Blue; break;
-    case 5: rtn = Color::Cyan; break;
-    case 6: rtn = Color::Magenta; break;
-    case 7: rtn = Color::Yellow; break;
+    case 3: rtn = Color::Blue; break;
+    case 4: rtn = Color::Gray; break;
     default: rtn = Color::UNKNOWN;
   }
 

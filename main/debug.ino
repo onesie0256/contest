@@ -43,11 +43,7 @@ const char* debugColorName(Color color)
     case Color::White:   return "White";
     case Color::Black:   return "Black";
     case Color::Red:     return "Red";
-    case Color::Green:   return "Green";
     case Color::Blue:    return "Blue";
-    case Color::Cyan:    return "Cyan";
-    case Color::Magenta: return "Magenta";
-    case Color::Yellow:  return "Yellow";
     default:             return "Unknown";
   }
 }

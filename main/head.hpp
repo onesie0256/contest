@@ -47,11 +47,8 @@ enum class Color
   White,
   Black,
   Red,
-  Green,
   Blue,
-  Cyan,
-  Magenta,
-  Yellow,
+  Gray,
   UNKNOWN
 };
 

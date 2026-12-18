@@ -25,7 +25,7 @@ public:
     noTone(3);
 
     switch(color_G){
-      case (uint8_t)(Color::Yellow) : {
+      case (uint8_t)(Color::Red) : {
         MM.changeModeForce(Mode::Mode0_A);
         tone(3,440);
         delay(200);
@@ -37,7 +37,7 @@ public:
         break;
       }
 
-      case (uint8_t)(Color::Green) : {
+      case (uint8_t)(Color::Blue) : {
         MM.changeModeForce(Mode::Mode0_B);
         tone(3,440);
         delay(1000);
