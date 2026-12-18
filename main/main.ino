@@ -63,8 +63,8 @@ void setup()
   setupColor();
 
   button.waitForButton(); 
-  //auto_calib();
-  manualColor();
+  auto_calib();
+  //manualColor();
   tone(3,220);
   delay(200);
   noTone(3);

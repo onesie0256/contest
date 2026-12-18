@@ -58,8 +58,8 @@ void setupCompass()
   compass.writeReg(LSM303::CRB_REG_M, CRB_REG_M_2_5GAUSS);
   compass.writeReg(LSM303::CRA_REG_M, CRA_REG_M_220HZ);
   delay(1000);
-  //calibrationCompass();
-  manualCompass();
+  calibrationCompass();
+  //manualCompass();
   calibrationStartSide();
 }
 
