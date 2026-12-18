@@ -115,6 +115,6 @@ Color Nearest_Neighbor() {
 
 void manualColor()
 {
-  r_min = 34; g_min = 48; b_min = 61;
+  r_min = 36; g_min = 48; b_min = 60;
   r_max = 255; g_max = 255; b_max = 255;
 }

@@ -7,7 +7,8 @@
  * 機体B : 山登り種目
  *
  *  FindMount : 向きを保って直進し,傾きを検知したら Climb へ
- *  Climb     : 加速度センサで最も急な登り方向へ向かって登る.頂上(平ら)に着いたら Peak へ
+ *  Climb     : 加速度センサで最も急な登り方向へ向かって登る.
+ *              途中で指定時間だけ高さを保って山を周回し,再び登る.頂上(平ら)に着いたら Peak へ
  *  Peak      : 少し前進してコップを捉え,停止 → コップごと自陣(北 or 南)へ旋回 → Descent へ
  *  Descent   : 自陣方向を保って下る.平地に戻ったら MOUNT_NEXT_MODE へ
  *
@@ -28,17 +29,19 @@ static const float MOUNT_I_MAX     = 60.0f;          // 積分項の上限
 static const float MOUNT_U_MAX     = 180.0f;         // 操舵量の上限
 
 // 傾き判定 (angle_G[deg]). 連続 MOUNT_CONFIRM_COUNT 回満たしたら確定
-static const int   MOUNT_CONFIRM_COUNT = 3;
-static const int   CLIMB_START_DEG     = 12;  // これ以上傾いたら登り始め
-static const int   PEAK_FLAT_DEG       = 9;   // 登坂中これ以下になったら頂上
-static const int   DESCENT_TILT_DEG    = 12;  // 頂上からこれ以上傾いたら下り始め
-static const int   GROUND_FLAT_DEG     = 9;   // 下り中これ以下になったら平地
+static const int   MOUNT_CONFIRM_COUNT_FIND = 2;
+static const int   MOUNT_CONFIRM_COUNT_PEAK = 1;
+static const int   CLIMB_START_DEG     = 5;  // これ以上傾いたら登り始め
+static const int   PEAK_FLAT_DEG       = 3;   // 登坂中これ以下になったら頂上
+static const int   DESCENT_TILT_DEG    = 8;  // 頂上からこれ以上傾いたら下り始め
+static const int   GROUND_FLAT_DEG     = 1;   // 下り中これ以下になったら平地
 
 // FindMount
-static const int   FIND_SPEED = 150;
+static const int   FIND_SPEED = 330;
 
 // Climb
 static const int           CLIMB_SPEED      = 200;
+static const int           CLIMB_SPEED_POWERED = 250;
 static const unsigned long CLIMB_MIN_MS     = 1000;    // 登り始め直後の誤判定防止
 static const unsigned long CLIMB_TIMEOUT_MS = 40000;   // 頂上が判定できなくても Peak へ進む
 
@@ -54,7 +57,18 @@ static const int   CLIMB_SIDE_SIGN        = 1;
 static const float CLIMB_PITCH_OFFSET     = 0.0f;  // 平地での pitch_G [deg]
 static const float CLIMB_ROLL_OFFSET      = 0.0f;  // 平地での roll_G [deg]
 static const float CLIMB_SLOPE_KP         = 4.0f;  // ふらつく場合は下げる
-static const int   CLIMB_GRADIENT_MIN_DEG = 6;     // これ未満の傾きでは登り方向が不正確なので今の向きを保つ
+static const int   CLIMB_GRADIENT_MIN_DEG = 4;     // これ未満の傾きでは登り方向が不正確なので今の向きを保つ
+
+// Climb 途中の周回 : 登り方向を機体の真横に置いて等高線に沿って走り,高さを保ったまま山を回る
+//   登る(ORBIT_START_MS) → 周回(ORBIT_DURATION_MS) → 再び登って頂上へ
+static const unsigned long ORBIT_START_MS        = 2000;   // 登り始めてから周回に入るまでの時間(高さを決める)
+static const unsigned long ORBIT_DURATION_MS     = 8000;  // 周回する時間. 0 で周回しない
+static int                 ORBIT_DIRECTION       = 1;      // 1: 上から見て時計回り(山が右側) / -1: 反時計回り
+static const int           ORBIT_SPEED           = 150;
+static const float         ORBIT_UPHILL_BIAS_DEG = 10.0f;   // 下にずり落ちる場合は増やす / 登っていく場合は減らす(負も可)
+static const float         ORBIT_KP              = 4.0f;
+static const float         ORBIT_KI              = 5.0f / 1000.0f; // [1/ms] 曲がり続けるのに必要な操舵量を積分で補う
+static const float         ORBIT_I_MAX           = 100.0f;
 
 // Peak
 static const int           PEAK_APPROACH_SPEED  = 60;
@@ -93,11 +107,12 @@ class TiltCounter
 {
 private:
   int count = 0;
+  int countMax = 0;
 public:
-  void reset(){ count = 0; }
+  void reset(int confirmCount){ count = 0; countMax = confirmCount;}
   bool update(bool cond){
     count = cond ? count + 1 : 0;
-    return count >= MOUNT_CONFIRM_COUNT;
+    return count >= countMax;
   }
 };
 
@@ -158,7 +173,7 @@ public:
   void whenChanged() override{
     target = mountHeading(); // 置かれた向きのまま真っすぐ進む
     keeper.reset();
-    tilted.reset();
+    tilted.reset(MOUNT_CONFIRM_COUNT_FIND);
     motors.setSpeeds(FIND_SPEED, FIND_SPEED);
   }
 
@@ -178,10 +193,18 @@ public:
 class Climb : public ModeClass
 {
 private:
+  enum class Phase { Up, Orbit, UpAgain };
+  Phase phase = Phase::Up;
+  unsigned long phaseStart = 0;
+
   HeadingKeeper keeper;
   TiltCounter flat;
   float target = NAN;        // 傾きが小さい時に保つ方位
   bool followingSlope = false;
+
+  // 斜面に沿った操舵の積分項(周回で使う)
+  float slopeSumI = 0.0f;
+  unsigned long slopeTimePrev = 0;
 
   // 登り方向が機体正面から何度ずれているか [deg] (+:右 / -:左, 真後ろで±180)
   // 加速度の水平成分は登り方向を指すので,左右の傾きが0になる向き = 最も急な登り方向
@@ -193,6 +216,51 @@ private:
     return atan2f(side, fwd) * 180.0f / PI;
   }
 
+  void resetSteer(){
+    slopeSumI = 0.0f;
+    slopeTimePrev = millis();
+    keeper.reset();
+  }
+
+  void nextPhase(Phase p, unsigned int beepFreq){
+    phase = p;
+    phaseStart = millis();
+    resetSteer();
+    mountBeepStart(beepFreq);
+  }
+
+  // 登り方向を機体正面から uphillTarget[deg] の位置に保ちながら進む
+  //   0      : まっすぐ登る
+  //   ±90    : 登り方向を真横に置く = 等高線に沿って周回(高さを保つ)
+  void driveOnSlope(int baseSpeed, float uphillTarget, float kp, float ki, float iMax){
+    unsigned long now = millis();
+    float dt = (float)(now - slopeTimePrev);
+    slopeTimePrev = now;
+
+    if (angle_G < CLIMB_GRADIENT_MIN_DEG){
+      // 傾きが小さい(頂上付近など)と登り方向が不正確 → 直前の向きを保つ
+      if (followingSlope){
+        target = mountHeading();
+        keeper.reset();
+        followingSlope = false;
+      }
+      keeper.drive(baseSpeed, target);
+      return;
+    }
+    followingSlope = true;
+
+    // err > 0 : 登り方向が狙いより右にある → 右(時計回り)に曲がる
+    float err = shortestAngleError(uphillError(), uphillTarget);
+    if (ki > 0.0f && fabsf(err) <= MOUNT_PI_RANGE){
+      slopeSumI += ki * err * dt;
+      slopeSumI = constrain(slopeSumI, -iMax, iMax);
+    }
+
+    float u = kp * err + slopeSumI;
+    u = constrain(u, -MOUNT_U_MAX, MOUNT_U_MAX) * MOUNT_STEER_SIGN;
+    motors.setSpeeds(baseSpeed + (int)u, baseSpeed - (int)u);
+  }
+
 public:
   Climb(){
     this->myMode = Mode::Climb;
@@ -202,34 +270,61 @@ public:
   void whenChanged() override{
     target = mountHeading();
     followingSlope = false;
-    keeper.reset();
-    flat.reset();
-    mountBeepStart(330);
+    flat.reset(MOUNT_CONFIRM_COUNT_PEAK);
+    nextPhase(Phase::Up, 330);
+
+    if (startSide == Side::North){
+      ORBIT_DIRECTION = 1;
+    }
+    else if (startSide == Side::South){
+      ORBIT_DIRECTION = -1;
+    }
     // 斜面で止まると登れなくなるので停止しない
   }
 
   void execute(long startTime , long nowTime) override{
-    mountBeepUpdate(startTime, nowTime);
-    long elapsed = nowTime - startTime;
+    unsigned long now = (unsigned long)nowTime;
+    unsigned long inPhase = now - phaseStart;
+    mountBeepUpdate((long)phaseStart, nowTime);
 
-    if (angle_G >= CLIMB_GRADIENT_MIN_DEG){
-      // 十分傾いている → 最も急な登り方向へ向かう(山のどこから登っても頂上へ向かう)
-      float u = CLIMB_SLOPE_KP * uphillError();
-      u = constrain(u, -MOUNT_U_MAX, MOUNT_U_MAX) * MOUNT_STEER_SIGN;
-      motors.setSpeeds(CLIMB_SPEED + (int)u, CLIMB_SPEED - (int)u);
-      followingSlope = true;
-    } else {
-      // 傾きが小さい(頂上付近など) → 直前の向きを保つ
-      if (followingSlope){
-        target = mountHeading();
-        keeper.reset();
-        followingSlope = false;
+    // 登っている時間の合計(周回時間は含めない)
+    unsigned long climbTime = 0;
+
+    switch (phase){
+      case Phase::Up:
+
+        // if (color_G == (uint8_t)Color::Black){
+        //   motors.setSpeeds(CLIMB_SPEED_POWERED, CLIMB_SPEED_POWERED);
+        // }
+        // else {
+             driveOnSlope(CLIMB_SPEED, 0.0f, CLIMB_SLOPE_KP, 0.0f, 0.0f);
+        // }
+        climbTime = inPhase;
+        if (ORBIT_DURATION_MS > 0 && inPhase >= ORBIT_START_MS){
+          flat.reset(MOUNT_CONFIRM_COUNT_PEAK);
+          nextPhase(Phase::Orbit, 660);
+          return;
+        }
+        break;
+
+      case Phase::Orbit: {
+        // 登り方向を真横(少しだけ前寄り)に置いて等高線に沿って進む
+        float uphillTarget = ORBIT_DIRECTION * (90.0f - ORBIT_UPHILL_BIAS_DEG);
+        driveOnSlope(ORBIT_SPEED, uphillTarget, ORBIT_KP, ORBIT_KI, ORBIT_I_MAX);
+        if (inPhase >= ORBIT_DURATION_MS){
+          nextPhase(Phase::UpAgain, 330);
+        }
+        return; // 周回中は頂上判定をしない
       }
-      keeper.drive(CLIMB_SPEED, target);
+
+      case Phase::UpAgain:
+        driveOnSlope(CLIMB_SPEED_POWERED, 0.0f, CLIMB_SLOPE_KP, 0.0f, 0.0f);
+        climbTime = ORBIT_START_MS + inPhase;
+        break;
     }
 
-    bool isFlat = (elapsed >= (long)CLIMB_MIN_MS) && (angle_G <= PEAK_FLAT_DEG);
-    if (flat.update(isFlat) || elapsed >= (long)CLIMB_TIMEOUT_MS){
+    bool isFlat = (climbTime >= CLIMB_MIN_MS) && (angle_G <= PEAK_FLAT_DEG);
+    if (flat.update(isFlat) || climbTime >= CLIMB_TIMEOUT_MS){
       MM.changeMode(Mode::Peak);
     }
   }
@@ -321,7 +416,7 @@ public:
       case Phase::AfterTurn:
         motors.setSpeeds(0, 0);
         if (now - phaseStart >= PEAK_SETTLE_MS){
-          MM.changeMode(Mode::Descent);
+          MM.changeMode(Mode::Forward);
         }
         return;
     }
@@ -351,7 +446,7 @@ public:
     target = ownSideHeading();
     phase = Phase::OnTop;
     keeper.reset();
-    counter.reset();
+    counter.reset(MOUNT_CONFIRM_COUNT_FIND);
     mountBeepStart(550);
   }
 
@@ -371,7 +466,7 @@ public:
       // 頂上の平らな所 → 斜面に入ったら下り中へ
       if (counter.update(angle_G >= DESCENT_TILT_DEG)){
         phase = Phase::Sloping;
-        counter.reset();
+        counter.reset(MOUNT_CONFIRM_COUNT_FIND);
       }
     } else {
       // 斜面 → 平地に戻ったら下山完了

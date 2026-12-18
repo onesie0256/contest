@@ -316,6 +316,6 @@ float averageHeadingLP()
 
 void manualCompass()
 {
-  compass.m_max.x = -8191; compass.m_max.y = -2635; compass.m_max.z = -26218;
-  compass.m_min.x = -10398; compass.m_min.y = -5865; compass.m_min.z = -28058;
+  compass.m_max.x = -4513; compass.m_max.y = 2511; compass.m_max.z = -26954;
+  compass.m_min.x = -6760; compass.m_min.y = -428; compass.m_min.z = -28867;
 }
