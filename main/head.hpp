@@ -4,7 +4,7 @@
 #include <queue>
 
 #define MySerial Serial1
-#define FIRST_MODE Mode::Mode0_B;
+#define FIRST_MODE Mode::Mode0_A;
 
 /**
 * モードそれぞれを表す.モード1とか2とかの数字では表さない!
