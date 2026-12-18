@@ -58,8 +58,8 @@ void setupCompass()
   compass.writeReg(LSM303::CRB_REG_M, CRB_REG_M_2_5GAUSS);
   compass.writeReg(LSM303::CRA_REG_M, CRA_REG_M_220HZ);
   delay(1000);
-  calibrationCompass();
-  //manualCompass();
+  //calibrationCompass();
+  manualCompass();
   calibrationStartSide();
 }
 
@@ -315,6 +315,6 @@ float averageHeadingLP()
 
 void manualCompass()
 {
-  compass.m_max.x = -4513; compass.m_max.y = 2511; compass.m_max.z = -26954;
-  compass.m_min.x = -6760; compass.m_min.y = -428; compass.m_min.z = -28867;
+  compass.m_max.x = -1721; compass.m_max.y = 5047; compass.m_max.z = -13036;
+  compass.m_min.x = -4949; compass.m_min.y = 621; compass.m_min.z = -18977;
 }

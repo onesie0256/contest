@@ -29,15 +29,15 @@ static const float MOUNT_I_MAX     = 60.0f;          // 積分項の上限
 static const float MOUNT_U_MAX     = 180.0f;         // 操舵量の上限
 
 // 傾き判定 (angle_G[deg]). 連続 MOUNT_CONFIRM_COUNT 回満たしたら確定
-static const int   MOUNT_CONFIRM_COUNT_FIND = 2;
+static const int   MOUNT_CONFIRM_COUNT_FIND = 3;
 static const int   MOUNT_CONFIRM_COUNT_PEAK = 1;
-static const int   CLIMB_START_DEG     = 5;  // これ以上傾いたら登り始め
+static const int   CLIMB_START_DEG     = 8;  // これ以上傾いたら登り始め
 static const int   PEAK_FLAT_DEG       = 3;   // 登坂中これ以下になったら頂上
 static const int   DESCENT_TILT_DEG    = 8;  // 頂上からこれ以上傾いたら下り始め
 static const int   GROUND_FLAT_DEG     = 1;   // 下り中これ以下になったら平地
 
 // FindMount
-static const int   FIND_SPEED = 330;
+static const int   FIND_SPEED = 350;
 
 // Climb
 static const int           CLIMB_SPEED      = 200;
@@ -62,9 +62,11 @@ static const int   CLIMB_GRADIENT_MIN_DEG = 4;     // これ未満の傾きで�
 // Climb 途中の周回 : 登り方向を機体の真横に置いて等高線に沿って走り,高さを保ったまま山を回る
 //   登る(ORBIT_START_MS) → 周回(ORBIT_DURATION_MS) → 再び登って頂上へ
 static const unsigned long ORBIT_START_MS        = 2000;   // 登り始めてから周回に入るまでの時間(高さを決める)
-static const unsigned long ORBIT_DURATION_MS     = 8000;  // 周回する時間. 0 で周回しない
+static unsigned long       ORBIT_DURATION_MS     = 8000;  // 周回する時間. 0 で周回しない
+static const unsigned long ORBIT_DURATION_MS_BLUE = 6000;
+static const unsigned long ORBIT_DURATION_MS_RED = 7500;
 static int                 ORBIT_DIRECTION       = 1;      // 1: 上から見て時計回り(山が右側) / -1: 反時計回り
-static const int           ORBIT_SPEED           = 150;
+static const int           ORBIT_SPEED           = 180;
 static const float         ORBIT_UPHILL_BIAS_DEG = 10.0f;   // 下にずり落ちる場合は増やす / 登っていく場合は減らす(負も可)
 static const float         ORBIT_KP              = 4.0f;
 static const float         ORBIT_KI              = 5.0f / 1000.0f; // [1/ms] 曲がり続けるのに必要な操舵量を積分で補う
@@ -274,10 +276,12 @@ public:
     nextPhase(Phase::Up, 330);
 
     if (startSide == Side::North){
-      ORBIT_DIRECTION = 1;
+      ORBIT_DIRECTION = -1;//1;
+      ORBIT_DURATION_MS = ORBIT_DURATION_MS_BLUE;
     }
     else if (startSide == Side::South){
       ORBIT_DIRECTION = -1;
+      ORBIT_DURATION_MS = ORBIT_DURATION_MS_RED;
     }
     // 斜面で止まると登れなくなるので停止しない
   }
