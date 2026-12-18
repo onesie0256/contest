@@ -3,10 +3,6 @@
 
 class A : public ModeClass
 {
-private:
-  bool isFirst = true;
-  int f = 220;
-
 public:
   A(){
     this->myMode = Mode::Mode0_A;
@@ -14,29 +10,33 @@ public:
   }
 
   void whenChanged() override{
-    isFirst = true; //
-    f += 55;
-    //MySerial.println("A");
+    ;
   }
 
   void execute(long startTime , long nowTime){
-    if (isFirst){
-      //tone(3,this->f);
-      //MySerial.println("tone");
-      isFirst = false;
-    }
-
-    // MySerial.print("A:");
-    // MySerial.print(startTime);
-    // MySerial.print(" ");
-    // MySerial.println(nowTime);
-
-    // if (nowTime - startTime >= 5000){
-    //   //noTone(3);
-    //   MM.changeMode(Mode::Forward);
-    // }
+    ;
   }
 };
+
+class Mode0_B : public ModeClass
+{
+public:
+  Mode0_B(){
+    this->myMode = Mode::Mode0_B;
+    MM.set(this);
+  }
+
+  void whenChanged() override{
+    ;
+  }
+
+  void execute(long startTime , long nowTime){
+    ;
+  }
+};
+
+
+
  
 /*******************************************
  * Pro1 / Forward : 直進
@@ -508,6 +508,7 @@ static const unsigned long SENSOR_TURN_TIMEOUT_MS = 6000;
 static const float BLACKLINE_SEARCH_TILT_DEG = 45.0f; // 探索: 相手方向と内側方向を均等に
 static const float BLACKLINE_RETURN_TILT_DEG = 25.0f; // 帰陣: 自陣方向を優先
 static const int BLACKLINE_SEARCH_JITTER_DEG = 15;    // 探索時のみ±15度の乱数
+static const unsigned long RETURN_BLACKLINE_FORWARD_MS = 300; // Return中: 回転後に前進する時間（要実測）
 
 // 現方位から目標方位への最短の符号付き角度差 [-180, 180)
 float shortestAngleError(float target, float current)
@@ -617,16 +618,17 @@ public:
 
     MySerial.println("Return BlackLine Recovery");
 
-    //turnBy180();
-    rotateToOwnGoal();
+    // ① 回転して黒線から離れる向きにする
+    turnBy180();
 
-    // ② 少し後退
-    motors.setSpeeds(-RETURN_DRIVE_SPEED, -RETURN_DRIVE_SPEED);
-    delay(300);
-    
+    // ② 前進して黒線から離れる
+    motors.setSpeeds(RETURN_DRIVE_SPEED, RETURN_DRIVE_SPEED);
+    delay(RETURN_BLACKLINE_FORWARD_MS);
+
     motors.setSpeeds(0, 0);
     delay(50);
-    // ③ 最初に記憶した自陣方向へ向きを修正
+
+    // ③ 最初に記憶した自陣ゴール方向を向く
     rotateToOwnGoal();
 
     // ④ Returnへ復帰

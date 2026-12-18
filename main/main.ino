@@ -31,6 +31,7 @@ FindMount fm;
 Climb c;
 Peak peak;
 Descent descent;
+Mode0_B m0b;
 Pro1 pro1;
 Pro2 pro2;
 Pro3 pro3;
@@ -57,19 +58,25 @@ void setup()
   c = Climb();
   peak = Peak();
   descent = Descent();
+  m0b = Mode0_B();
 
   setupColor();
 
   button.waitForButton(); 
-  auto_calib();
+  //auto_calib();
+  manualColor();
   tone(3,220);
   delay(200);
   noTone(3);
 
   button.waitForButton(); 
   setupCompass();
-  tone(3,220);
+  tone(3,440);
   delay(200);
+  noTone(3);
+  delay(200);
+  tone(3,440);
+  delay(1000);
   noTone(3);
 
   pinMode(13,OUTPUT);
@@ -81,11 +88,15 @@ void loop()
   getColor();
   averageHeadingLP();
   color_G = (uint8_t)Nearest_Neighbor(); 
-  if (button.getSingleDebouncedPress()) {
+  if (isButtonPressed()) {
     if (MM.getModeNow() == Mode::Mode0_A) {
       MM.changeMode(Mode::Forward);
-    } else {
-      MM.changeModeForce(Mode::Reset);
+    } 
+    else if (MM.getModeNow() == Mode::Mode0_B) {
+      MM.changeMode(Mode::FindMount);
+    }
+    else {
+      MM.changeMode(Mode::Reset);
     }
   }
 
@@ -94,6 +105,6 @@ void loop()
   receive();
   debugStatus();
   // 地磁気回転中の更新遅れを抑える。超音波を使う通常モードは従来どおり。
-  if (MM.getModeNow() == Mode::BlackLine) delay(10);
+  if (MM.getModeNow() == Mode::BlackLine || MM.getModeNow() == Mode::Peak) delay(10);
   else delay(50);
 }

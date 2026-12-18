@@ -4,6 +4,7 @@
 #include <queue>
 
 #define MySerial Serial1
+#define FIRST_MODE Mode::Mode0_B;
 
 /**
 * モードそれぞれを表す.モード1とか2とかの数字では表さない!
@@ -29,7 +30,7 @@ enum class Mode
   Peak,     //頂上でコップを落とす
   Descent,  //山下り
   /* A,B共通 */
-  CompassCalib,//初めにキャリブレーションをする
+  CompassCalib,
   BlackLine,//黒い線を踏んだ時,フィールドに復帰する
   Avoid,    //自チーム・相手チームの機体を回避する
   Reset,    //リセットモードに遷移
@@ -85,6 +86,7 @@ class FindMount;
 class Climb;
 class Peak;
 class Descent;
+class Mode0_B;
 
 Pushbutton button(ZUMO_BUTTON);
 ZumoMotors motors;
@@ -97,7 +99,7 @@ class ModeManager
 {
 private:
   std::map<Mode , ModeClass*> modeMap{};  //モードクラスの集合
-  Mode modeNow = Mode::Mode0_A;           //現在のモード
+  Mode modeNow = FIRST_MODE;           //現在のモード
   Mode modePrev = Mode::Mode0_A;          //1つ前のモード
   bool wasModeChanged = false;            //モードの変更に使用するフラグ
   bool modeChangeProtect = false;
@@ -147,3 +149,7 @@ Color Nearest_Neighbor();
 
 // Return中に自陣のゴール方向へ回転する関数
 void rotateToOwnGoal();
+// 一定時間その場で回転する(約180°)
+void turnBy180();
+//
+bool isButtonPressed();

@@ -8,7 +8,7 @@ final String[] colorToStr = {
 // head.hpp の enum class Mode と同じ順番にすること
 final String[] modeToStr = {
   "Mode0_A", "Forward", "Rotate", "Judge", "Obtain", "Return", "Resume",
-  "Mode0_B", "FindMount", "Climb", "Peak", "Descent",
+  "Mode0_B", "FindMount", "Climb", "Peak", "Descent", "CompassCalib",
    "BlackLine", "Avoid", "Reset", "Error"
 };
 
